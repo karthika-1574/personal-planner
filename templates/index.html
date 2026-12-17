@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>My Personal Planner</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f2f4fb;
+            margin: 0;
+            padding: 25px;
+            color: #252b42;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+        }
+
+        h1 { color: #5145a8; }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 22px;
+            border-radius: 14px;
+            box-shadow: 0 3px 15px #0000000d;
+            margin-bottom: 20px;
+        }
+
+        .calendar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        button {
+            background: #6355bd;
+            color: white;
+            border: none;
+            padding: 10px 14px;
+            border-radius: 7px;
+            cursor: pointer;
+        }
+
+        input, select {
+            padding: 11px;
+            border: 1px solid #ddd;
+            border-radius: 7px;
+            margin: 5px 0;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .calendar {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 6px;
+            margin-top: 15px;
+        }
+
+        .day, .date {
+            text-align: center;
+            padding: 12px 2px;
+            border-radius: 7px;
+        }
+
+        .day {
+            font-weight: bold;
+            color: #777;
+        }
+
+        .date {
+            background: #f2f1fb;
+            cursor: pointer;
+        }
+
+        .date:hover, .selected {
+            background: #6355bd;
+            color: white;
+        }
+
+        .today {
+            border: 2px solid #6355bd;
+        }
+
+        .task {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f5f4fc;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 8px 0;
+            gap: 8px;
+        }
+
+        .task button {
+            background: #e65b68;
+            padding: 7px 10px;
+        }
+
+        .done {
+            text-decoration: line-through;
+            opacity: 0.5;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        .form-row input, .form-row select {
+            flex: 1;
+        }
+
+        @media(max-width: 700px) {
+            .dashboard { grid-template-columns: 1fr; }
+            body { padding: 12px; }
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>My Personal Planner 📅</h1>
+    <p>Plan your day. Manage your tasks. Never miss an event!</p>
+
+    <div class="dashboard">
+
+        <div>
+            <div class="card">
+                <div class="calendar-header">
+                    <button onclick="changeMonth(-1)">❮</button>
+                    <h2 id="monthYear"></h2>
+                    <button onclick="changeMonth(1)">❯</button>
+                </div>
+
+                <div class="calendar" id="calendar"></div>
+                <p>Selected Date: <b id="selectedDate"></b></p>
+            </div>
+
+            <div class="card">
+                <h2>➕ Add Daily Task</h2>
+                <input id="taskInput" placeholder="Enter your task">
+                <button onclick="addTask()">Add Task</button>
+                <h3>My To-Do List</h3>
+                <div id="taskList"></div>
+            </div>
+        </div>
+
+        <div>
+            <div class="card">
+                <h2>⭐ Important Events</h2>
+
+                <input id="eventInput" placeholder="Event name">
+
+                <select id="eventType">
+                    <option>Birthday</option>
+                    <option>Meeting</option>
+                    <option>Exam</option>
+                    <option>Interview</option>
+                    <option>Other</option>
+                </select>
+
+                <button onclick="addEvent()">Add Event</button>
+
+                <h3>Upcoming Events</h3>
+                <div id="eventList"></div>
+            </div>
+
+            <div class="card">
+                <h2>📊 Daily Progress</h2>
+                <h3 id="progress">0% Completed</h3>
+                <p id="taskCount">0 / 0 Tasks completed</p>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    let currentDate = new Date();
+    let selected = new Date().toLocaleDateString("en-CA");
+
+    let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+    let events = JSON.parse(localStorage.getItem("events")) || [];
+
+    function saveData() {
+        localStorage.setItem("tasks", JSON.stringify(tasks));
+        localStorage.setItem("events", JSON.stringify(events));
+    }
+
+    function renderCalendar() {
+        let year = currentDate.getFullYear();
+        let month = currentDate.getMonth();
+
+        document.getElementById("monthYear").innerText =
+            currentDate.toLocaleString("default", {
+                month: "long", year: "numeric"
+            });
+
+        let firstDay = new Date(year, month, 1).getDay();
+        let totalDays = new Date(year, month + 1, 0).getDate();
+
+        let html = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+            .map(d => `<div class="day">${d}</div>`).join("");
+
+        for (let i = 0; i < firstDay; i++) {
+            html += "<div></div>";
+        }
+
+        for (let d = 1; d <= totalDays; d++) {
+            let date = new Date(year, month, d);
+            let key = date.getFullYear() + "-" +
+                String(date.getMonth() + 1).padStart(2, "0") + "-" +
+                String(d).padStart(2, "0");
+
+            let classes = "date";
+            if (key === selected) classes += " selected";
+            if (key === new Date().toLocaleDateString("en-CA"))
+                classes += " today";
+
+            let hasEvent = events.some(e => e.date === key);
+
+            html += `<div class="${classes}" onclick="selectDate('${key}')">
+                ${d}${hasEvent ? " ⭐" : ""}
+            </div>`;
+        }
+
+        document.getElementById("calendar").innerHTML = html;
+        document.getElementById("selectedDate").innerText = selected;
+    }
+
+    function changeMonth(value) {
+        currentDate.setMonth(currentDate.getMonth() + value);
+        renderCalendar();
+    }
+
+    function selectDate(date) {
+        selected = date;
+        renderCalendar();
+        renderTasks();
+        renderEvents();
+    }
+
+    function addTask() {
+        let value = document.getElementById("taskInput").value.trim();
+
+        if (!value) return alert("Enter a task!");
+
+        tasks.push({
+            id: Date.now(),
+            name: value,
+            date: selected,
+            done: false
+        });
+
+        document.getElementById("taskInput").value = "";
+        saveData();
+        renderTasks();
+    }
+
+    function toggleTask(id) {
+        tasks = tasks.map(t =>
+            t.id === id ? {...t, done: !t.done} : t
+        );
+        saveData();
+        renderTasks();
+    }
+
+    function deleteTask(id) {
+        tasks = tasks.filter(t => t.id !== id);
+        saveData();
+        renderTasks();
+    }
+
+    function renderTasks() {
+        let list = tasks.filter(t => t.date === selected);
+        let html = "";
+
+        list.forEach(t => {
+            html += `<div class="task">
+                <span class="${t.done ? "done" : ""}"
+                    onclick="toggleTask(${t.id})">
+                    <input type="checkbox" ${t.done ? "checked" : ""}
+                        style="width:auto"> ${t.name}
+                </span>
+                <button onclick="deleteTask(${t.id})">Delete</button>
+            </div>`;
+        });
+
+        document.getElementById("taskList").innerHTML =
+            html || "<p>No tasks for this date.</p>";
+
+        let completed = list.filter(t => t.done).length;
+        let percent = list.length ?
+            Math.round(completed / list.length * 100) : 0;
+
+        document.getElementById("progress").innerText =
+            percent + "% Completed";
+
+        document.getElementById("taskCount").innerText =
+            completed + " / " + list.length + " Tasks completed";
+    }
+
+    function addEvent() {
+        let name = document.getElementById("eventInput").value.trim();
+        let type = document.getElementById("eventType").value;
+
+        if (!name) return alert("Enter event name!");
+
+        events.push({
+            id: Date.now(),
+            name: name,
+            type: type,
+            date: selected
+        });
+
+        document.getElementById("eventInput").value = "";
+        saveData();
+        renderCalendar();
+        renderEvents();
+    }
+
+    function deleteEvent(id) {
+        events = events.filter(e => e.id !== id);
+        saveData();
+        renderCalendar();
+        renderEvents();
+    }
+
+    function renderEvents() {
+        let list = events
+            .filter(e => e.date >= selected)
+            .sort((a, b) => a.date.localeCompare(b.date));
+
+        document.getElementById("eventList").innerHTML =
+            list.map(e => `
+                <div class="task">
+                    <span>
+                        <b>${e.name}</b><br>
+                        ${e.type} - ${e.date}
+                    </span>
+                    <button onclick="deleteEvent(${e.id})">Delete</button>
+                </div>
+            `).join("") || "<p>No upcoming events.</p>";
+    }
+
+    renderCalendar();
+    renderTasks();
+    renderEvents();
+</script>
+</body>
+</html>
+
